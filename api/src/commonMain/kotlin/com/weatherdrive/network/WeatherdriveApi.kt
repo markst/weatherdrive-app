@@ -135,6 +135,7 @@ class WeatherdriveApi {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val client = HttpClient {
+        expectSuccess = true
         install(ContentNegotiation) {
             json(json)
         }
