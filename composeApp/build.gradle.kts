@@ -59,6 +59,7 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
             api(project(":api"))
+            implementation(project(":sharedUi"))
             // exposed as api: androidApp's Application class calls startKoin { modules(...) } directly
             api(libs.koin.core)
             implementation(libs.koin.compose)

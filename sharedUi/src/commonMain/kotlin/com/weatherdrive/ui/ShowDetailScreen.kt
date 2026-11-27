@@ -59,74 +59,32 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.weatherdrive.download.DownloadProgressState
 import com.weatherdrive.model.ShowItem
-import com.weatherdrive.player.PlaybackUiState
+import com.weatherdrive.showdetail.StreamDownload
+import com.weatherdrive.showdetail.StreamDownloadStatus
+import com.weatherdrive.showdetail.StreamPlayback
+import com.weatherdrive.showdetail.StreamPlaybackStatus
 import com.weatherdrive.ui.theme.PlayerDimens
 import com.weatherdrive.util.formatDuration
 import com.weatherdrive.util.formatInfo
 import com.weatherdrive.util.formatSpeed
 import com.weatherdrive.util.formatTime
 import com.weatherdrive.viewmodel.ShowDetailViewModel
-import dev.markturnip.radioplayer.PlaybackState
-import dev.markturnip.radioplayer.Progress
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 
 private const val HEADER_ASPECT_RATIO = 1f
-
-/**
- * Represents the current state of a download operation for UI display.
- */
-enum class DownloadStatus {
-    IDLE,
-    PENDING,
-    DOWNLOADING,
-    PAUSED,
-    COMPLETED,
-    FAILED
-}
-
-/**
- * UI state for displaying download progress.
- */
-data class DownloadUiState(
-    val status: DownloadStatus = DownloadStatus.IDLE,
-    val progress: Float = 0f,
-    val bytesPerSecond: Long = 0,
-    val downloadedBytes: Long = 0,
-    val totalBytes: Long = 0,
-    val error: String? = null
-)
-
-/**
- * Maps internal DownloadProgressState to UI DownloadStatus enum.
- */
-private fun DownloadProgressState?.toDownloadStatus(): DownloadStatus {
-    return when (this) {
-        is DownloadProgressState.Idle -> DownloadStatus.IDLE
-        is DownloadProgressState.Pending -> DownloadStatus.PENDING
-        is DownloadProgressState.Downloading -> DownloadStatus.DOWNLOADING
-        is DownloadProgressState.Paused -> DownloadStatus.PAUSED
-        is DownloadProgressState.Completed -> DownloadStatus.COMPLETED
-        is DownloadProgressState.Failed -> DownloadStatus.FAILED
-        null -> DownloadStatus.IDLE
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShowDetailScreen(
-    showId: Long,
-    slug: String,
+    viewModel: ShowDetailViewModel,
     onBack: () -> Unit = {},
-    showTopBar: Boolean = true
+    showTopBar: Boolean = true,
+    /** Extra scroll clearance below the content, e.g. for a host-provided mini player and tab bar. */
+    bottomPadding: Dp = 0.dp
 ) {
-    val viewModel: ShowDetailViewModel = koinViewModel(
-        key = "show_$showId"
-    ) { parametersOf(showId, slug) }
     val show by viewModel.show.collectAsState()
 
     // Show loading state while fetching show data
@@ -170,22 +128,13 @@ fun ShowDetailScreen(
 
     val currentShow = show!!
 
-    val playbackState by viewModel.playbackState.collectAsState()
-    val downloads by viewModel.downloadManager.downloads.collectAsState()
+    val playbackState by viewModel.playback.collectAsState()
+    val downloads by viewModel.downloads.collectAsState()
     val isFavourite by viewModel.isFavourite.collectAsState()
     val uriHandler = LocalUriHandler.current
 
-    // Map download progress to UI state keyed by stream id
     val downloadStates = currentShow.streams.associate { stream ->
-        val downloadProgress = downloads[stream.id]
-        stream.id to DownloadUiState(
-            status = downloadProgress?.state.toDownloadStatus(),
-            progress = downloadProgress?.progress ?: 0f,
-            bytesPerSecond = downloadProgress?.bytesPerSecond ?: 0,
-            downloadedBytes = downloadProgress?.downloadedBytes ?: 0,
-            totalBytes = downloadProgress?.totalBytes ?: 0,
-            error = downloadProgress?.error
-        )
+        stream.id to (downloads[stream.id] ?: StreamDownload())
     }
 
     Scaffold(
@@ -206,12 +155,14 @@ fun ShowDetailScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { viewModel.toggleFavourite() }) {
-                            Icon(
-                                imageVector = if (isFavourite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = if (isFavourite) "Remove from favourites" else "Add to favourites",
-                                tint = if (isFavourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (viewModel.canFavourite) {
+                            IconButton(onClick = { viewModel.toggleFavourite() }) {
+                                Icon(
+                                    imageVector = if (isFavourite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    contentDescription = if (isFavourite) "Remove from favourites" else "Add to favourites",
+                                    tint = if (isFavourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         IconButton(onClick = { }) {
                             Icon(
@@ -229,7 +180,7 @@ fun ShowDetailScreen(
         }
     ) { paddingValues ->
         LazyColumn(
-            contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding()),
+            contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding() + bottomPadding),
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
@@ -326,7 +277,7 @@ fun ShowDetailScreen(
                 }
 
                 items(currentShow.streams) { stream ->
-                    val downloadState = downloadStates[stream.id] ?: DownloadUiState()
+                    val downloadState = downloadStates[stream.id] ?: StreamDownload()
                     val isCurrentlyPlaying = playbackState.currentFileId == stream.id
                     StreamCard(
                         stream = stream,
@@ -507,9 +458,9 @@ private fun MetadataBadge(
 @Composable
 private fun StreamCard(
     stream: ShowItem.Stream,
-    downloadState: DownloadUiState,
+    downloadState: StreamDownload,
     isCurrentlyPlaying: Boolean,
-    playbackState: PlaybackUiState?,
+    playbackState: StreamPlayback?,
     onDownloadClick: () -> Unit,
     onCancelClick: () -> Unit,
     onPlayClick: () -> Unit,
@@ -558,7 +509,7 @@ private fun StreamCard(
 
                 // Download & play controls — must download before playback
                 when (downloadState.status) {
-                    DownloadStatus.DOWNLOADING, DownloadStatus.PENDING -> {
+                    StreamDownloadStatus.DOWNLOADING, StreamDownloadStatus.PENDING -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(24.dp),
@@ -576,7 +527,7 @@ private fun StreamCard(
                             }
                         }
                     }
-                    DownloadStatus.COMPLETED -> {
+                    StreamDownloadStatus.COMPLETED -> {
                         // Play button — only shown when downloaded
                         PlaybackControlButton(
                             isCurrentlyPlaying = isCurrentlyPlaying,
@@ -585,7 +536,7 @@ private fun StreamCard(
                             onPauseClick = onPauseClick
                         )
                     }
-                    DownloadStatus.FAILED -> {
+                    StreamDownloadStatus.FAILED -> {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -623,7 +574,7 @@ private fun StreamCard(
                             }
                         }
                     }
-                    DownloadStatus.IDLE, DownloadStatus.PAUSED -> {
+                    StreamDownloadStatus.IDLE, StreamDownloadStatus.PAUSED -> {
                         // Download button — must download before playback
                         Box(
                             modifier = Modifier
@@ -645,13 +596,16 @@ private fun StreamCard(
             }
 
             // Playback progress
-            if (isCurrentlyPlaying && playbackState?.progress != null) {
-                PlaybackProgressIndicator(progress = playbackState.progress)
+            if (isCurrentlyPlaying && playbackState != null) {
+                PlaybackProgressIndicator(
+                    elapsed = playbackState.elapsedSeconds,
+                    duration = playbackState.durationSeconds
+                )
             }
 
             // Download progress
-            if (downloadState.status == DownloadStatus.DOWNLOADING ||
-                downloadState.status == DownloadStatus.PAUSED) {
+            if (downloadState.status == StreamDownloadStatus.DOWNLOADING ||
+                downloadState.status == StreamDownloadStatus.PAUSED) {
                 Spacer(modifier = Modifier.height(10.dp))
                 LinearProgressIndicator(
                     progress = { downloadState.progress },
@@ -680,7 +634,7 @@ private fun StreamCard(
                 }
             }
 
-            if (downloadState.status == DownloadStatus.FAILED && downloadState.error != null) {
+            if (downloadState.status == StreamDownloadStatus.FAILED && downloadState.error != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Error: ${downloadState.error}",
@@ -695,12 +649,12 @@ private fun StreamCard(
 @Composable
 private fun PlaybackControlButton(
     isCurrentlyPlaying: Boolean,
-    playbackState: PlaybackUiState?,
+    playbackState: StreamPlayback?,
     onPlayClick: () -> Unit,
     onPauseClick: () -> Unit
 ) {
     when {
-        isCurrentlyPlaying && playbackState?.playbackState == PlaybackState.BUFFERING -> {
+        isCurrentlyPlaying && playbackState?.status == StreamPlaybackStatus.BUFFERING -> {
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -714,7 +668,7 @@ private fun PlaybackControlButton(
                 )
             }
         }
-        isCurrentlyPlaying && playbackState?.playbackState == PlaybackState.PLAYING -> {
+        isCurrentlyPlaying && playbackState?.status == StreamPlaybackStatus.PLAYING -> {
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -752,11 +706,11 @@ private fun PlaybackControlButton(
 }
 
 @Composable
-private fun PlaybackProgressIndicator(progress: Progress) {
-    if (progress.duration > 0) {
+private fun PlaybackProgressIndicator(elapsed: Double, duration: Double) {
+    if (duration > 0) {
         Spacer(modifier = Modifier.height(10.dp))
         LinearProgressIndicator(
-            progress = { (progress.elapsed / progress.duration).toFloat() },
+            progress = { (elapsed / duration).toFloat() },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp)
@@ -770,12 +724,12 @@ private fun PlaybackProgressIndicator(progress: Progress) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = progress.elapsed.formatTime(),
+                text = elapsed.formatTime(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = progress.duration.formatTime(),
+                text = duration.formatTime(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
