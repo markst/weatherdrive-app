@@ -12,6 +12,10 @@ import com.weatherdrive.viewmodel.DownloadsListViewModel
 import com.weatherdrive.viewmodel.HomeViewModel
 import com.weatherdrive.viewmodel.PlayerViewModel
 import com.weatherdrive.viewmodel.ShowDetailViewModel
+import com.weatherdrive.viewmodel.AppShowDetailActions
+import com.weatherdrive.viewmodel.showLoader
+import com.weatherdrive.viewmodel.streamDownloads
+import com.weatherdrive.viewmodel.streamPlayback
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -29,13 +33,14 @@ val commonModule = module {
     single { PlayerViewModel(get()) }
     viewModel { HomeViewModel(get()) }
     viewModel { (showId: Long, slug: String) ->
+        val downloadManager = get<DownloadManager>()
+        val playerService = get<PlayerService>()
         ShowDetailViewModel(
-            showId = showId,
-            slug = slug,
-            repository = get(),
-            playerService = get(),
-            downloadManager = get(),
-            favouriteDatabase = get()
+            loadShow = showLoader(get(), downloadManager, showId, slug),
+            downloads = downloadManager.streamDownloads(),
+            playback = playerService.streamPlayback(),
+            actions = AppShowDetailActions(downloadManager, playerService),
+            favourites = get<FavouriteDatabase>()
         )
     }
     viewModel { DownloadsListViewModel(get(), get(), get()) }

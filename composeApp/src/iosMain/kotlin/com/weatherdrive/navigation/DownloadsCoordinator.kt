@@ -5,7 +5,7 @@ import androidx.compose.ui.interop.UIKitViewController
 import androidx.compose.ui.window.ComposeUIViewController
 import com.weatherdrive.model.ShowSummary
 import com.weatherdrive.ui.DownloadsListScreen
-import com.weatherdrive.ui.ShowDetailScreen
+import com.weatherdrive.ui.KoinShowDetailScreen
 import com.weatherdrive.ui.theme.WeatherDriveTheme
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.UINavigationController
@@ -66,7 +66,7 @@ actual class DownloadsCoordinator(
     actual fun navigateToShowDetail(show: ShowSummary) {
         val detailVC = ComposeUIViewController {
             WeatherDriveTheme {
-                ShowDetailScreen(
+                KoinShowDetailScreen(
                     showId = show.id,
                     slug = show.slug,
                     onBack = { navigateBack() },

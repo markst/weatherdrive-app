@@ -14,7 +14,7 @@ import com.weatherdrive.navigation.routes.DownloadsHomeRoute
 import com.weatherdrive.navigation.routes.ShowDetailRoute
 import com.weatherdrive.navigation.routes.toRoute
 import com.weatherdrive.ui.DownloadsListScreen
-import com.weatherdrive.ui.ShowDetailScreen
+import com.weatherdrive.ui.KoinShowDetailScreen
 
 /**
  * Android implementation of DownloadsCoordinator.
@@ -41,7 +41,7 @@ actual class DownloadsCoordinator actual constructor() {
             }
             composable<ShowDetailRoute> { backStackEntry ->
                 val route: ShowDetailRoute = backStackEntry.toRoute()
-                ShowDetailScreen(showId = route.id, slug = route.slug, onBack = { navigateBack() }, showTopBar = false)
+                KoinShowDetailScreen(showId = route.id, slug = route.slug, onBack = { navigateBack() }, showTopBar = false)
             }
         }
     }

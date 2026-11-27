@@ -1,19 +1,20 @@
 package com.weatherdrive.database
 
 import app.cash.sqldelight.db.SqlDriver
+import com.weatherdrive.showdetail.FavouriteStore
 
 /**
  * Wraps the SQLDelight-generated [Downloads] database, providing typed CRUD
  * operations for persisting favourite show IDs.
  */
-class FavouriteDatabase(driver: SqlDriver) {
+class FavouriteDatabase(driver: SqlDriver) : FavouriteStore {
     private val db = Downloads(driver)
 
-    fun insert(showId: Long, title: String) {
+    override fun insert(showId: Long, title: String) {
         db.favouriteShowsQueries.insertFavouriteShow(showId = showId, title = title)
     }
 
-    fun delete(showId: Long) {
+    override fun delete(showId: Long) {
         db.favouriteShowsQueries.deleteFavouriteShow(showId)
     }
 
@@ -21,7 +22,7 @@ class FavouriteDatabase(driver: SqlDriver) {
         return db.favouriteShowsQueries.getAllFavouriteShows().executeAsList().toSet()
     }
 
-    fun isFavourite(showId: Long): Boolean {
+    override fun isFavourite(showId: Long): Boolean {
         return db.favouriteShowsQueries.isFavouriteShow(showId).executeAsOne() > 0
     }
 }
