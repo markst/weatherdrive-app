@@ -1,12 +1,10 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 /**
  * Networking + domain models for the Weatherdrive archive API (see docs/openapi.yaml).
- * No UI dependencies, so it can be shipped as a small XCFramework (`WeatherdriveKit`)
- * for native Swift apps: `./gradlew :api:assembleWeatherdriveKitReleaseXCFramework`.
+ * No UI dependencies. Shipped to native Swift apps inside `WeatherdriveKit` by `:sharedUi`.
  */
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -25,18 +23,8 @@ kotlin {
         }
     }
 
-    val xcframework = XCFramework("WeatherdriveKit")
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "WeatherdriveKit"
-            isStatic = true
-            binaryOption("bundleId", "com.weatherdrive.api")
-            xcframework.add(this)
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
