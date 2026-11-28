@@ -15,8 +15,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "WeatherdriveKit",
-            url: "https://github.com/markst/weatherdrive-app/releases/download/v0.0.0/WeatherdriveKit.xcframework.zip", // release:url
-            checksum: "0000000000000000000000000000000000000000000000000000000000000000" // release:checksum
+            url: "https://github.com/markst/weatherdrive-app/releases/download/v0.1.0/WeatherdriveKit.xcframework.zip", // release:url
+            checksum: "649b11292655552488b823e8dd4817cd6e86aab6eba5509e2b475d4f75e988a4" // release:checksum
         )
     ]
 )
