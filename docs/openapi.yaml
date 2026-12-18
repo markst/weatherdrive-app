@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Weatherdrive (Flightpath Estate DRVR) API
-  version: 2026-10-30
+  version: 2026-12-19
   description: |
     Reverse-engineered from https://www.flightpathestate.com/drvr/ (Angular SPA, `main-*.js`)
     and observed responses. Not an official spec.
@@ -10,12 +10,16 @@ info:
     The legacy API returned the whole archive in one ~2MB document. The new API is lazy:
     year/category -> recording summaries -> recording detail (one request per recording).
 
-    Clients SHOULD read the endpoint index (`GET /public/api/drvr`) rather than hardcode paths;
+    Clients SHOULD read the endpoint index (`GET /`) rather than hardcode paths;
     the web client does so.
+
+    Host history: served from `https://www.flightpathestate.com/public/api/drvr` until
+    December 2026, when it moved to `https://api.flightpathestate.com/drvr`. The old base now
+    404s (its index 301s to the site's 404 page).
 
     Fields marked "observed" were seen in responses but are not guaranteed.
 servers:
-  - url: https://www.flightpathestate.com/public/api/drvr
+  - url: https://api.flightpathestate.com/drvr
     description: Archive metadata
   - url: https://weatherdrive.markturnip.dev
     description: File access service (Google Drive credentials). Separate service, own repo.
@@ -80,6 +84,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecordingList'
+        '400':
+          description: '`year` is not a 4-digit year (`{"error": "Invalid year"}`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
   /category/{category}:
@@ -185,7 +195,7 @@ paths:
 components:
   responses:
     NotFound:
-      description: Unknown year/category/slug. Note the message leaks a backing path (`data/recording/<slug>.json`).
+      description: Unknown year/category/slug.
       content:
         application/json:
           schema:
@@ -195,28 +205,35 @@ components:
       type: object
       required: [error]
       properties:
-        error: { type: string, example: 'Not found: data/recording/nope.json' }
+        error: { type: string, example: 'Not found' }
+        code:
+          type: string
+          description: 'Observed: `not_found` (unknown year/category/slug), `unknown_route`. Absent on 400s such as "Missing search query".'
     EndpointIndex:
       type: object
       required: [endpoints]
       properties:
         endpoints:
           type: object
-          required: [year, category, recording, search, recent]
-          additionalProperties: false
+          required: [year, yearRecordings, category, categoryRecordings, recording, search, recent]
           properties:
             year: { $ref: '#/components/schemas/Endpoint' }
+            yearRecordings: { $ref: '#/components/schemas/Endpoint' }
             category: { $ref: '#/components/schemas/Endpoint' }
+            categoryRecordings: { $ref: '#/components/schemas/Endpoint' }
             recording: { $ref: '#/components/schemas/Endpoint' }
             search: { $ref: '#/components/schemas/Endpoint' }
             recent: { $ref: '#/components/schemas/Endpoint' }
     Endpoint:
       type: object
-      required: [url]
+      description: Has `url`, `template`, or both.
       properties:
         url:
           type: string
-          description: Site-relative path, e.g. `/public/api/drvr/year`. Resolve against `https://www.flightpathestate.com`.
+          description: Path relative to the API host, e.g. `/drvr/year`. Resolve against `https://api.flightpathestate.com`.
+        template:
+          type: string
+          description: 'Path with one placeholder (`{year}`, `{cat}`, `{slug}` or `{query}`), e.g. `/drvr/year/{year}`. Resolve like `url`.'
     CollectionList:
       type: object
       required: [type, total, list]
