@@ -16,7 +16,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** See docs/openapi.yaml. */
-private const val BASE_URL = "https://www.flightpathestate.com/public/api/drvr"
+private const val BASE_URL = "https://api.flightpathestate.com/drvr"
 private const val FILE_API_URL = "https://weatherdrive.markturnip.dev"
 
 @Serializable
